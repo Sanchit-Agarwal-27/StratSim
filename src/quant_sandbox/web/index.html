@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quant Sandbox — Pro Strategy Backtester, Predictor &amp; Automation</title>
+  <link rel="stylesheet" href="/static/styles.css?v=7" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">QS</div>
+      <div>
+        <h1>Quant Sandbox <span class="pro-tag">PRO</span></h1>
+        <p class="subtitle">10,331 Companies &bull; TradingView Charts &bull; Future Profit/Loss Predictor &bull; Guarded Automation</p>
+      </div>
+    </div>
+
+    <nav class="main-nav">
+      <button id="nav-backtest" class="nav-btn active" type="button">Backtest &amp; Builder</button>
+      <button id="nav-marketplace" class="nav-btn" type="button">Marketplace &amp; Learn</button>
+      <button id="nav-automation" class="nav-btn" type="button">Live Automation</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span id="kill-status-pill" class="status-pill status-ok">Guardrails Active</span>
+      <button id="btn-kill-switch" class="btn btn-kill btn-sm" type="button">Kill Switch</button>
+      <button id="btn-save-strategy" class="btn btn-secondary btn-sm" type="button">Save Strategy</button>
+      <button id="btn-run-backtest" class="btn btn-primary btn-sm" type="button">Run Backtest</button>
+    </div>
+  </header>
+
+  <div id="global-banner" class="banner hidden"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- VIEW 1: BACKTEST & NO-CODE BUILDER (Phases 1, 2, 3) -->
+  <main id="view-backtest" class="workspace">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Company Stock &amp; Sandbox</h2>
+          <span id="company-count-hint" class="hint">10,331 Companies</span>
+        </div>
+
+        <label class="field">
+          <span>Search Company (Name or Ticker)</span>
+          <input id="company-search" type="text" placeholder="Type e.g. Apple, AAPL, Tesla, NVDA, Microsoft..." autocomplete="off" />
+        </label>
+
+        <label class="field">
+          <span>Select Company Menu (Auto-Preloads &amp; Runs)</span>
+          <select id="company-select"></select>
+        </label>
+
+        <div id="company-preload-status" class="preload-pill muted">
+          Pick any company above to auto-load real stock data and predict profit/loss chances.
+        </div>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <label class="field">
+            <span>Virtual Capital ($)</span>
+            <input id="cfg-capital" type="number" min="100" step="500" value="10000" />
+          </label>
+          <label class="field">
+            <span>History Range</span>
+            <select id="cfg-range">
+              <option value="6mo">6 Months</option>
+              <option value="1y">1 Year</option>
+              <option value="2y" selected>2 Years</option>
+              <option value="5y">5 Years</option>
+              <option value="10y">10 Years</option>
+              <option value="max">Max Available</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Commission (%)</span>
+            <input id="cfg-commission" type="number" min="0" max="5" step="0.01" value="0.10" />
+          </label>
+          <label class="field">
+            <span>Slippage (bps)</span>
+            <input id="cfg-slippage" type="number" min="0" max="200" step="1" value="5" />
+          </label>
+        </div>
+
+        <div id="local-dataset-panel" class="subblock hidden">
+          <div class="grid-2">
+            <label class="field">
+              <span>Local / Synthetic Dataset</span>
+              <select id="cfg-dataset"></select>
+            </label>
+            <label class="field" id="wrap-days">
+              <span>Synthetic Days</span>
+              <input id="cfg-days" type="number" min="30" max="3650" value="365" />
+            </label>
+          </div>
+          <label class="field" id="wrap-symbol">
+            <span>Synthetic Symbol</span>
+            <input id="cfg-symbol" type="text" value="DEMO" maxlength="15" />
+          </label>
+        </div>
+
+        <div class="upload-box">
+          <span class="hint">Or Upload Custom CSV (Yahoo Finance / NSE / Binance):</span>
+          <div class="row-inline">
+            <input id="csv-file-input" type="file" accept=".csv" />
+            <button id="btn-upload-csv" class="btn btn-secondary btn-xs" type="button">Upload</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Templates &amp; Saved</h2>
+          <span class="hint">Auto-recalculates on change</span>
+        </div>
+        <label class="field">
+          <span>Starter Templates</span>
+          <div class="row-inline">
+            <select id="template-select"></select>
+            <button id="btn-load-template" class="btn btn-secondary btn-sm" type="button">Load</button>
+          </div>
+        </label>
+        <div class="saved-header"><span>Saved Custom Strategies</span></div>
+        <ul id="saved-strategies-list" class="saved-list">
+          <li class="muted">No saved strategies yet.</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Strategy Builder</h2>
+          <div class="tab-pills">
+            <button id="tab-visual" class="tab-pill active" type="button">Visual</button>
+            <button id="tab-json" class="tab-pill" type="button">JSON</button>
+          </div>
+        </div>
+
+        <div id="builder-visual">
+          <label class="field">
+            <span>Strategy Name</span>
+            <input id="strat-name" type="text" value="Golden Cross (SMA 10 / 30)" />
+          </label>
+          <label class="field">
+            <span>Description</span>
+            <textarea id="strat-desc" rows="2"></textarea>
+          </label>
+
+          <div class="subblock">
+            <div class="subblock-header">
+              <span>Indicators</span>
+              <button id="btn-add-indicator" class="btn btn-ghost btn-xs" type="button">+ Add</button>
+            </div>
+            <div id="indicators-container" class="stack"></div>
+          </div>
+
+          <div class="subblock">
+            <div class="subblock-header">
+              <span>Entry Rules (Buy Signal)</span>
+              <div class="row-inline">
+                <select id="entry-logic" class="select-xs">
+                  <option value="AND">Match ALL (AND)</option>
+                  <option value="OR">Match ANY (OR)</option>
+                </select>
+                <button id="btn-add-entry" class="btn btn-ghost btn-xs" type="button">+ Rule</button>
+              </div>
+            </div>
+            <div id="entry-rules-container" class="stack"></div>
+          </div>
+
+          <div class="subblock">
+            <div class="subblock-header">
+              <span>Exit Rules (Sell Signal)</span>
+              <div class="row-inline">
+                <select id="exit-logic" class="select-xs">
+                  <option value="AND">Match ALL (AND)</option>
+                  <option value="OR">Match ANY (OR)</option>
+                </select>
+                <button id="btn-add-exit" class="btn btn-ghost btn-xs" type="button">+ Rule</button>
+              </div>
+            </div>
+            <div id="exit-rules-container" class="stack"></div>
+          </div>
+
+          <div class="subblock">
+            <div class="subblock-header"><span>Risk Controls</span></div>
+            <div class="grid-3">
+              <label class="field">
+                <span>Alloc %</span>
+                <input id="risk-alloc" type="number" min="5" max="100" step="5" value="95" />
+              </label>
+              <label class="field">
+                <span>Stop Loss %</span>
+                <input id="risk-sl" type="number" min="0" max="50" step="0.5" value="5" placeholder="None" />
+              </label>
+              <label class="field">
+                <span>Take Profit %</span>
+                <input id="risk-tp" type="number" min="0" max="200" step="0.5" value="" placeholder="None" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div id="builder-json" class="hidden">
+          <textarea id="raw-json-editor" class="json-editor" rows="16" spellcheck="false"></textarea>
+          <div class="json-actions">
+            <button id="btn-apply-json" class="btn btn-secondary btn-sm" type="button">Apply JSON &amp; Recalculate</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="dashboard">
+      <div id="protected-notice" class="banner banner-info hidden"></div>
+
+      <!-- 1-Click Strategy Quick Switcher Chips -->
+      <section class="chips-bar">
+        <span class="chips-label">Quick Switch Strategy:</span>
+        <div id="strategy-chips" class="chips-list"></div>
+      </section>
+
+      <!-- KPI Scorecard Grid -->
+      <section class="kpi-grid" id="kpi-grid">
+        <div class="kpi-card accent-blue"><span class="kpi-label">Final Equity</span><strong id="kpi-equity" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-green"><span class="kpi-label">Strategy Return</span><strong id="kpi-return" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-purple"><span class="kpi-label">vs. Buy &amp; Hold (Alpha)</span><strong id="kpi-alpha" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-slate"><span class="kpi-label">Buy &amp; Hold Return</span><strong id="kpi-bh" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-blue"><span class="kpi-label">CAGR</span><strong id="kpi-cagr" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-red"><span class="kpi-label">Max Drawdown</span><strong id="kpi-dd" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-amber"><span class="kpi-label">Sharpe Ratio</span><strong id="kpi-sharpe" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-green"><span class="kpi-label">Win Rate</span><strong id="kpi-winrate" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-slate"><span class="kpi-label">Profit Factor</span><strong id="kpi-pf" class="kpi-val">&mdash;</strong></div>
+        <div class="kpi-card accent-slate"><span class="kpi-label">Closed Trades</span><strong id="kpi-trades" class="kpi-val">&mdash;</strong></div>
+      </section>
+
+      <!-- Phase 3: Future Chances & Health Scorecard -->
+      <section class="card glow-card" id="robustness-card">
+        <div class="card-header">
+          <div>
+            <h2>Future Profit / Loss Prediction &amp; Strategy Health</h2>
+            <span id="rob-disclaimer" class="hint">Out-of-Sample, Walk-Forward &amp; 1,000-Path Monte Carlo Simulation</span>
+          </div>
+          <span id="rob-grade-badge" class="status-pill">Not Run</span>
+        </div>
+
+        <div class="pred-banner">
+          <div class="pred-boxes">
+            <div class="pred-box pred-profit">
+              <span>Predicted Future Profit Chance</span>
+              <strong id="pred-profit-pct">&mdash;</strong>
+            </div>
+            <div class="pred-box pred-loss">
+              <span>Predicted Future Loss Chance</span>
+              <strong id="pred-loss-pct">&mdash;</strong>
+            </div>
+          </div>
+          <div class="prob-bar-track">
+            <div id="prob-bar-profit" class="prob-bar-profit" style="width: 50%;"></div>
+            <div id="prob-bar-loss" class="prob-bar-loss" style="width: 50%;"></div>
+          </div>
+          <div id="rob-prediction-summary" class="pred-summary">Select a company or click any strategy chip above to see future profit/loss odds.</div>
+        </div>
+
+        <div class="rob-grid" style="margin-top: 10px;">
+          <div class="rob-metric"><span>Health Score</span><strong id="rob-score">&mdash;</strong></div>
+          <div class="rob-metric"><span>Median Expected Return</span><strong id="rob-prob">&mdash;</strong></div>
+          <div class="rob-metric"><span>Risk of &ge;20% DD</span><strong id="rob-ruin">&mdash;</strong></div>
+          <div class="rob-metric"><span>P5 / P50 / P95 Equity</span><strong id="rob-percentiles">&mdash;</strong></div>
+          <div class="rob-metric"><span>In-Sample vs Unseen OOS</span><strong id="rob-oos">&mdash;</strong></div>
+          <div class="rob-metric"><span>Walk-Forward Consistency</span><strong id="rob-wf">&mdash;</strong></div>
+        </div>
+
+        <div id="rob-warnings" class="warnings-list"></div>
+
+        <div class="chart-card" style="margin-top:10px;">
+          <div class="card-header">
+            <span class="hint">Monte Carlo Confidence Fan Chart (5th / 25th / 50th / 75th / 95th Percentiles)</span>
+          </div>
+          <div class="canvas-box canvas-box-sm">
+            <canvas id="mc-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TradingView Candlestick + Volume + Trade Markers -->
+      <section class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2 id="price-chart-title">Price Action, Volume &amp; Executed Trades</h2>
+            <span id="price-hover-info" class="hover-readout">Scroll to zoom, drag to pan, hover for OHLC &amp; trade fills.</span>
+          </div>
+          <div class="row-inline">
+            <div class="legend">
+              <span class="leg-item"><i class="dot dot-buy"></i>Buy</span>
+              <span class="leg-item"><i class="dot dot-sell"></i>Sell</span>
+            </div>
+            <button id="btn-reset-zoom" class="btn btn-secondary btn-xs" type="button">Reset Zoom</button>
+          </div>
+        </div>
+        <div id="price-chart-host" class="tv-chart-host tv-chart-lg"></div>
+      </section>
+
+      <!-- TradingView Equity vs Buy & Hold Chart -->
+      <section class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Strategy Equity vs. Buy &amp; Hold Benchmark</h2>
+            <span id="equity-hover-info" class="hover-readout">Blue area = Your Strategy | Dashed gray = Buy &amp; Hold stock.</span>
+          </div>
+          <div class="legend">
+            <span class="leg-item"><i class="dot dot-eq"></i>Strategy ($)</span>
+            <span class="leg-item"><i class="dot dot-bh"></i>Buy &amp; Hold ($)</span>
+          </div>
+        </div>
+        <div id="equity-chart-host" class="tv-chart-host tv-chart-sm"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="tab-pills">
+            <button id="tab-trades" class="tab-pill active" type="button">Closed Trades &amp; Explanations</button>
+            <button id="tab-history" class="tab-pill" type="button">Run History</button>
+          </div>
+          <span id="table-meta" class="hint"></span>
+        </div>
+
+        <div id="panel-trades" class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Entry</th>
+                <th>Exit</th>
+                <th>Entry $</th>
+                <th>Exit $</th>
+                <th>Net PnL</th>
+                <th>Return %</th>
+                <th>Plain-English Explanation</th>
+              </tr>
+            </thead>
+            <tbody id="trades-tbody">
+              <tr><td colspan="7" class="muted center">No trades yet. Pick a company or click "Run Backtest".</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="panel-history" class="table-wrap hidden">
+          <table>
+            <thead>
+              <tr>
+                <th>Strategy</th>
+                <th>Symbol</th>
+                <th>Return %</th>
+                <th>Health</th>
+                <th>Profit Prob</th>
+                <th>Trades</th>
+                <th>Created</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody">
+              <tr><td colspan="8" class="muted center">No previous runs yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- VIEW 2: PHASE 4 STRATEGY MARKETPLACE & LEARNING HUB -->
+  <main id="view-marketplace" class="single-col hidden">
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Verified Strategy Marketplace (Phase 4)</h2>
+          <span class="hint">All listings carry platform-verified Phase 1 + Phase 3 benchmark metrics (no fake screenshots).</span>
+        </div>
+        <button id="btn-publish-current" class="btn btn-primary btn-sm" type="button">Publish Current Builder Strategy</button>
+      </div>
+
+      <div class="publish-bar">
+        <label class="field">
+          <span>Creator Name</span>
+          <input id="pub-creator" type="text" value="TraderDesk" />
+        </label>
+        <label class="field">
+          <span>Visibility</span>
+          <select id="pub-visibility">
+            <option value="public">Public (Beginners can inspect &amp; edit rules)</option>
+            <option value="protected">Protected Black-Box (Rules hidden, virtual testing allowed)</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="marketplace-grid" class="mkt-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Beginner Learning Hub &amp; Metric Glossary</h2>
+        <span class="hint">Understand what every simulation metric means before risking real capital</span>
+      </div>
+      <div id="glossary-grid" class="glossary-grid"></div>
+    </section>
+  </main>
+
+  <!-- VIEW 3: PHASE 5 LIVE PAPER & AUTOMATED EXECUTION -->
+  <main id="view-automation" class="single-col hidden">
+    <div class="grid-2-wide">
+      <section class="card">
+        <div class="card-header">
+          <h2>Launch Automated Strategy Bot (Phase 5)</h2>
+          <span class="hint">Deploys your active builder strategy</span>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Bot Name</span>
+            <input id="bot-name" type="text" value="My Auto Bot" />
+          </label>
+          <label class="field">
+            <span>Symbol</span>
+            <input id="bot-symbol" type="text" value="DEMO" />
+          </label>
+          <label class="field">
+            <span>Execution Mode</span>
+            <select id="bot-mode">
+              <option value="paper">Live Paper Trading (Virtual Money)</option>
+              <option value="live">Live Broker Execution (Requires Credentials)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Allocated Capital ($)</span>
+            <input id="bot-capital" type="number" min="100" step="500" value="10000" />
+          </label>
+          <label class="field">
+            <span>Daily Max Loss Halt (%)</span>
+            <input id="bot-max-loss" type="number" min="0.5" max="50" step="0.5" value="5" />
+          </label>
+          <label class="field">
+            <span>Max Position Size (%)</span>
+            <input id="bot-max-pos" type="number" min="5" max="100" step="5" value="95" />
+          </label>
+        </div>
+        <button id="btn-create-bot" class="btn btn-primary" type="button">Start Automated Bot</button>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Encrypted Broker Credential Vault</h2>
+          <span class="hint">Encrypted with Fernet (AES + HMAC)</span>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Broker</span>
+            <select id="cred-broker">
+              <option value="alpaca">Alpaca Markets</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Environment</span>
+            <select id="cred-mode">
+              <option value="paper">Paper API</option>
+              <option value="live">Live API</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>API Key ID</span>
+            <input id="cred-key" type="password" placeholder="PK..." />
+          </label>
+          <label class="field">
+            <span>API Secret Key</span>
+            <input id="cred-secret" type="password" placeholder="Secret..." />
+          </label>
+        </div>
+        <div class="row-inline" style="justify-content: space-between;">
+          <span id="cred-list-text" class="hint">No credentials stored.</span>
+          <button id="btn-save-cred" class="btn btn-secondary btn-sm" type="button">Encrypt &amp; Save Keys</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Active &amp; Halted Automation Bots</h2>
+          <span class="hint">Use "+1 / +15 Ticks" to stream simulated live candles through Risk Guardrails</span>
+        </div>
+        <button id="btn-reset-kill" class="btn btn-secondary btn-xs" type="button">Reset Kill Switch</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bot</th>
+              <th>Mode</th>
+              <th>Status</th>
+              <th>Last Price</th>
+              <th>Cash</th>
+              <th>Position</th>
+              <th>Equity</th>
+              <th>Return</th>
+              <th>Signal</th>
+              <th>Controls</th>
+            </tr>
+          </thead>
+          <tbody id="bots-tbody">
+            <tr><td colspan="10" class="muted center">No bots running yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Automation &amp; Risk Audit Log</h2>
+        <button id="btn-refresh-logs" class="btn btn-secondary btn-xs" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Bot ID</th>
+              <th>Level</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody id="bot-logs-tbody">
+            <tr><td colspan="4" class="muted center">No automation events yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/vendor/lightweight-charts.js?v=7"></script>
+  <script src="/static/app.js?v=7"></script>
+</body>
+</html>
